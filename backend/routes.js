@@ -21,7 +21,7 @@ const nseIndia = new NseIndia();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const VENV_PY = path.resolve(__dirname, "../parse_trials/.venv/bin/python3");
+const VENV_PY = path.resolve(__dirname, "./.venv/bin/python3");
 const PARSER = path.resolve(__dirname, "./python_helpers/parse.py");
 const SEARCH = path.resolve(__dirname, "./python_helpers/semantic_search.py");
 const TOPICS_JSON = path.resolve(__dirname, "./rules.json");
