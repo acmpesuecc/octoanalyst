@@ -1,13 +1,15 @@
 import { Loader2Icon } from "lucide-react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
 import { useRef, useState } from "react";
 
-const baseURL = "http://localhost:3000";
+const baseURL = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
 
 export function TriggerFlow({ selected, setMapcontent }) {
   const [status, setStatus] = useState("idle");
   const [label, setLabel] = useState("Submit");
+  const { session } = useAuth();
 
   const esRef = useRef(null);
 
@@ -54,9 +56,26 @@ export function TriggerFlow({ selected, setMapcontent }) {
           try {
             const res = await fetch(`${baseURL}/api/summary/${selected}`);
             if (!res.ok)
-              throw new Error(`Failed to fetch summary for ${ticker}`);
+              throw new Error(`Failed to fetch summary for ${selected}`);
             const json = await res.json();
             setMapcontent(json);
+            // Save to DB if logged in
+            if (session?.access_token) {
+              axios
+                .post(
+                  `${import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000'}/api/contents`,
+                  {
+                    title: `${selected} Analysis`,
+                    company: selected,
+                    summary: json?.summary ?? null,
+                    map: json ?? null,
+                  },
+                  {
+                    headers: { Authorization: `Bearer ${session.access_token}` },
+                  }
+                )
+                .catch((e) => console.error("Failed to save content:", e?.response?.data || e.message));
+            }
           } catch (e) {
             console.log(e);
           }
