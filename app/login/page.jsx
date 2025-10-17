@@ -1,5 +1,5 @@
 "use client";
-import { supabase } from '@/lib/supabaseClient';
+import { supabase } from '../../lib/supabaseClient';
 
 export default function Login() {
   const handleLogin = async () => {
@@ -16,3 +16,4 @@ export default function Login() {
     </div>
   );
 }
+
