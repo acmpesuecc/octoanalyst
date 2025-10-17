@@ -2,3 +2,5 @@ backend/uploads
 backend/.env
 backend/outputs
 
+.env.local
+.env.local
