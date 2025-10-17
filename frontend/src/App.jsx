@@ -5,11 +5,14 @@ import { Search } from "@/components/search";
 import { MarkdownBox } from "@/components/ui/markdownbox";
 import { TriggerFlow } from "./components/trigger-flow";
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 
 export default function App({ children }) {
   const [selectedTicker, setSelectedTicker] = useState(null);
   const [mapcontent, setMapcontent] = useState({});
   const [activeSummary, setActiveSummary] = useState(null);
+  const location = useLocation();
+  const isReportPage = location.pathname.startsWith("/report/");
 
   return (
     <SidebarProvider>
@@ -34,16 +37,18 @@ export default function App({ children }) {
           </div>
 
           <main className="flex-1 overflow-hidden">
-            <Canvas
-              selected={selectedTicker}
-              mapcontent={mapcontent}
-              onSelectNode={(node) => {
-                // ignore clicks on the company/root node
-                if (!node || node.id === "root") return;
-                // update summary box with this node’s summary (fallback to empty string)
-                setActiveSummary(node?.data?.summary ?? "");
-              }}
-            />
+            {!isReportPage && (
+              <Canvas
+                selected={selectedTicker}
+                mapcontent={mapcontent}
+                onSelectNode={(node) => {
+                  // ignore clicks on the company/root node
+                  if (!node || node.id === "root") return;
+                  // update summary box with this node’s summary (fallback to empty string)
+                  setActiveSummary(node?.data?.summary ?? "");
+                }}
+              />
+            )}
             {children}
           </main>
         </div>

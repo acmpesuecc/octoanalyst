@@ -14,6 +14,7 @@ import {
 } from "./jobs.js";
 import "dotenv/config";
 import { runPythonJson, runGeminiJson, downloadPdfOrZip } from "./helpers.js";
+import { supabaseAdmin, getUserFromToken } from "./supabase.js";
 
 const mainRouter = Router();
 const nseIndia = new NseIndia();
@@ -39,6 +40,119 @@ function safeUpdate(id, bus, status, payload = {}) {
     failJob(id, err);
   }
 }
+
+// Auth middleware for API routes
+async function authMiddleware(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+    const { user, error } = await getUserFromToken(token);
+    if (error || !user) return res.status(401).json({ error: "Unauthorized" });
+    req.user = user; // attach for downstream
+    next();
+  } catch (e) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+}
+
+// Ensure user profile exists in public.profiles on first access
+async function ensureProfile(user) {
+  if (!user) return;
+  const { id, email, user_metadata } = user;
+  const full_name = user_metadata?.full_name || null;
+  const avatar_url = user_metadata?.avatar_url || null;
+  await supabaseAdmin
+    .from("profiles")
+    .upsert({ id, email, full_name, avatar_url }, { onConflict: "id" })
+    .throwOnError();
+}
+
+// CRUD: contents
+mainRouter.get("/api/contents", authMiddleware, async (req, res) => {
+  try {
+    await ensureProfile(req.user);
+    const { data, error } = await supabaseAdmin
+      .from("contents")
+      .select("id, title, company, created_at, updated_at")
+      .eq("user_id", req.user.id)
+      .order("updated_at", { ascending: false });
+    if (error) throw error;
+    res.json(data || []);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+mainRouter.get("/api/contents/:id", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { data, error } = await supabaseAdmin
+      .from("contents")
+      .select("*")
+      .eq("id", id)
+      .eq("user_id", req.user.id)
+      .single();
+    if (error) throw error;
+    res.json(data);
+  } catch (e) {
+    res.status(404).json({ error: e.message });
+  }
+});
+
+mainRouter.post("/api/contents", authMiddleware, async (req, res) => {
+  try {
+    const { title, company, summary, map } = req.body || {};
+    const payload = {
+      user_id: req.user.id,
+      title: title || company || "Untitled",
+      company: company || null,
+      summary: summary || null,
+      map: map || null,
+    };
+    const { data, error } = await supabaseAdmin
+      .from("contents")
+      .insert(payload)
+      .select("*")
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+mainRouter.put("/api/contents/:id", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body || {};
+    const { data, error } = await supabaseAdmin
+      .from("contents")
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("user_id", req.user.id)
+      .select("*")
+      .single();
+    if (error) throw error;
+    res.json(data);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+mainRouter.delete("/api/contents/:id", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { error } = await supabaseAdmin
+      .from("contents")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", req.user.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
 
 // ---- START JOB ----
 mainRouter.post("/api/equity/annualReports/:symbol/start", async (req, res) => {
